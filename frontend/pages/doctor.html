@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Afya Shule — Doctor Dashboard</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <div class="navbar">
+    <h1>♥ Afya Shule</h1>
+    <div>
+      <span id="doctorName">Welcome, Doctor</span>
+      <button class="logout-btn" onclick="logout()">Log Out</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD LAYOUT -->
+  <div class="dashboard">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <a href="#" class="active" onclick="showSection('dashboard')">🏠 Dashboard</a>
+      <a href="#" onclick="showSection('records')">📋 Student Records</a>
+      <a href="#" onclick="showSection('prescriptions')">💊 Prescriptions</a>
+      <a href="#" onclick="showSection('reports'); loadReport()">📊 Reports</a>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-content">
+
+      <!-- DASHBOARD SECTION -->
+      <div id="section-dashboard">
+        <p class="page-title">Doctor Dashboard</p>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3 id="totalStudents">0</h3>
+            <p>Total Students</p>
+          </div>
+          <div class="stat-card">
+            <h3 id="totalVisits">0</h3>
+            <p>Total Visits</p>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <h3>All Students</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Admission No</th>
+                <th>Class</th>
+                <th>Guardian Phone</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="studentsTable">
+              <tr><td colspan="5">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- STUDENT RECORDS SECTION -->
+      <div id="section-records" style="display:none">
+        <p class="page-title">View Student Record</p>
+        <div class="table-container">
+          <div class="form-group">
+            <label>Student ID</label>
+            <input type="text" id="recordStudentID" placeholder="Enter student ID">
+          </div>
+          <button class="btn-primary" onclick="loadStudentRecord()">View Record</button>
+
+          <div id="studentDetails" style="display:none; margin-top:20px">
+            <div class="alert alert-success" id="studentInfo"></div>
+
+            <h3 style="margin:16px 0 8px">⚠️ Allergy Profile</h3>
+            <table>
+              <thead>
+                <tr><th>Allergen</th><th>Severity</th><th>Date Added</th></tr>
+              </thead>
+              <tbody id="allergyTable"></tbody>
+            </table>
+
+            <h3 style="margin:16px 0 8px">📋 Visit History</h3>
+            <table>
+              <thead>
+                <tr><th>Date</th><th>Symptoms</th><th>Diagnosis</th></tr>
+              </thead>
+              <tbody id="visitTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRESCRIPTIONS SECTION -->
+      <div id="section-prescriptions" style="display:none">
+        <p class="page-title">Check Prescription</p>
+        <div class="table-container">
+          <div class="form-group">
+            <label>Visit ID</label>
+            <input type="text" id="prescVisitID" placeholder="Enter visit ID">
+          </div>
+          <div class="form-group">
+            <label>Student ID</label>
+            <input type="text" id="prescStudentID" placeholder="Enter student ID">
+          </div>
+          <div class="form-group">
+            <label>Drug Name</label>
+            <input type="text" id="prescDrug" placeholder="Enter drug name">
+          </div>
+          <div class="form-group">
+            <label>Dosage</label>
+            <input type="text" id="prescDosage" placeholder="e.g. 500mg">
+          </div>
+          <div class="form-group">
+            <label>Frequency</label>
+            <input type="text" id="prescFrequency" placeholder="e.g. 3 times a day">
+          </div>
+          <button class="btn-primary" onclick="checkPrescription()">Check & Save</button>
+          <div id="prescAlert" style="display:none; margin-top:12px"></div>
+        </div>
+      </div>
+
+      <div id="section-reports" style="display:none">
+  <p class="page-title">Illness Report</p>
+  <div class="table-container">
+    <h3>Diagnoses by Frequency</h3>
+    <div style="margin-bottom:12px">
+  <button class="btn-secondary" onclick="downloadReportCSV()">⬇️ Download CSV</button>
+  <button class="btn-secondary" onclick="window.print()">🖨️ Print / Save as PDF</button>
+</div>
+    <p style="margin-bottom:12px; color:#666">Recurring illnesses appear at the top. Rows in red have 5 or more cases and may need attention.</p>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Diagnosis</th>
+          <th>Number of Cases</th>
+        </tr>
+      </thead>
+      <tbody id="reportTable">
+        <tr><td colspan="3">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    const name = localStorage.getItem('name');
+
+    if (!token) window.location.href = 'login.html';
+
+    document.getElementById('doctorName').textContent = 'Welcome, ' + name;
+
+    loadDashboard();
+
+    function showSection(section) {
+      const sections = ['dashboard', 'records', 'prescriptions','reports'];
+      sections.forEach(s => {
+        document.getElementById('section-' + s).style.display = s === section ? 'block' : 'none';
+      });
+    }
+
+    async function loadDashboard() {
+      try {
+        const res = await fetch('http://localhost:3000/api/students', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const students = await res.json();
+        document.getElementById('totalStudents').textContent = students.length;
+
+        const tbody = document.getElementById('studentsTable');
+        tbody.innerHTML = students.map(s => `
+          <tr>
+            <td>${s.name}</td>
+            <td>${s.admissionNo}</td>
+            <td>${s.className}</td>
+            <td>${s.guardianPhone}</td>
+            <td><button class="btn-secondary" onclick="viewStudent('${s.studentID}')">View</button></td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.log('Error:', err);
+      }
+    }
+
+    function viewStudent(studentID) {
+      showSection('records');
+      document.getElementById('recordStudentID').value = studentID;
+      loadStudentRecord();
+    }
+
+    async function loadStudentRecord() {
+      const studentID = document.getElementById('recordStudentID').value;
+      try {
+        const studentRes = await fetch(`http://localhost:3000/api/students/${studentID}`, {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const student = await studentRes.json();
+
+        document.getElementById('studentDetails').style.display = 'block';
+        document.getElementById('studentInfo').innerHTML = `
+          <strong>${student.name}</strong> | 
+          Admission: ${student.admissionNo} | 
+          Class: ${student.className} | 
+          Guardian: ${student.guardianPhone}
+        `;
+
+        const allergyRes = await fetch(`http://localhost:3000/api/allergies/${studentID}`, {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const allergies = await allergyRes.json();
+        const allergyTbody = document.getElementById('allergyTable');
+        if (allergyRes.ok && Array.isArray(allergies)) {
+          allergyTbody.innerHTML = allergies.map(a => `
+            <tr>
+              <td>${a.allergen}</td>
+              <td><span class="badge badge-danger">${a.severity}</span></td>
+              <td>${new Date(a.dateAdded).toLocaleDateString()}</td>
+            </tr>
+          `).join('');
+        } else {
+          allergyTbody.innerHTML = '<tr><td colspan="3">No allergies on file</td></tr>';
+        }
+
+        const visitRes = await fetch(`http://localhost:3000/api/visits/student/${studentID}`, {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const visits = await visitRes.json();
+        document.getElementById('totalVisits').textContent = Array.isArray(visits) ? visits.length : 0;
+        const visitTbody = document.getElementById('visitTable');
+        if (visitRes.ok && Array.isArray(visits)) {
+          visitTbody.innerHTML = visits.map(v => `
+            <tr>
+              <td>${new Date(v.visitDate).toLocaleDateString()}</td>
+              <td>${v.symptoms || 'N/A'}</td>
+              <td>${v.diagnosis || 'N/A'}</td>
+            </tr>
+          `).join('');
+        } else {
+          visitTbody.innerHTML = '<tr><td colspan="3">No visits found</td></tr>';
+        }
+      } catch (err) {
+        console.log('Error:', err);
+      }
+    }
+    async function loadReport() {
+  try {
+    var res = await fetch('http://localhost:3000/api/visits/report/diagnoses', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    var report = await res.json();
+    var tbody = document.getElementById('reportTable');
+    var rows = '';
+    for (var i = 0; i < report.length; i++) {
+      var r = report[i];
+      var style = r.total >= 5 ? ' style="color:red; font-weight:bold"' : '';
+      rows += '<tr' + style + '><td>' + (i + 1) + '</td><td>' + r.diagnosis + '</td><td>' + r.total + '</td></tr>';
+    }
+    tbody.innerHTML = rows || '<tr><td colspan="3">No visits recorded yet</td></tr>';
+  } catch(err) {
+    console.log('Error loading report:', err);
+  }
+}
+function downloadReportCSV() {
+  var rows = document.querySelectorAll('#reportTable tr');
+  var csv = 'Rank,Diagnosis,Number of Cases\n';
+  for (var i = 0; i < rows.length; i++) {
+    var cells = rows[i].querySelectorAll('td');
+    if (cells.length === 3) {
+      csv += cells[0].textContent + ',"' + cells[1].textContent + '",' + cells[2].textContent + '\n';
+    }
+  }
+  var today = new Date();
+  var dateStr = today.getDate() + '-' + (today.getMonth() + 1) + '-' + today.getFullYear();
+  var blob = new Blob([csv], { type: 'text/csv' });
+  var link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'afya-shule-illness-report-' + dateStr + '.csv';
+  link.click();
+}
+
+    async function checkPrescription() {
+      const visitID = document.getElementById('prescVisitID').value;
+      const studentID = document.getElementById('prescStudentID').value;
+      const drugName = document.getElementById('prescDrug').value;
+      const dosage = document.getElementById('prescDosage').value;
+      const frequency = document.getElementById('prescFrequency').value;
+      const alertDiv = document.getElementById('prescAlert');
+
+      try {
+        const res = await fetch('http://localhost:3000/api/prescriptions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ visitID, studentID, drugName, dosage, frequency })
+        });
+        const data = await res.json();
+        alertDiv.style.display = 'block';
+        if (data.allergyFlag) {
+          alertDiv.className = 'alert alert-danger';
+          alertDiv.textContent = '⚠️ ' + data.warning;
+        } else {
+          alertDiv.className = 'alert alert-success';
+          alertDiv.textContent = '✅ ' + data.message;
+        }
+      } catch (err) {
+        alertDiv.style.display = 'block';
+        alertDiv.className = 'alert alert-danger';
+        alertDiv.textContent = 'Error connecting to server';
+      }
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = 'login.html';
+    }
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Afya Shule — Login</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <div class="login-container">
+    <div class="login-box">
+
+      <!-- LOGO -->
+      <h2>Afya Shule</h2>
+      <p>School Health Records System</p>
+
+      <!-- LOGIN FORM -->
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" id="email" placeholder="Enter your email">
+      </div>
+
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="password" placeholder="Enter your password">
+      </div>
+
+      <div class="form-group">
+        <label>Login As</label>
+        <select id="role">
+          <option value="">Select your role...</option>
+          <option value="Nurse">Nurse / Matron</option>
+          <option value="Administrator">Administrator</option>
+          <option value="Doctor">Doctor</option>
+          <option value="Parent">Parent</option>
+        </select>
+      </div>
+
+      <button class="btn-primary" onclick="login()">Log In</button>
+
+      <!-- ERROR MESSAGE -->
+      <p class="error-msg" id="errorMsg"></p>
+
+    </div>
+  </div>
+
+  <script>
+    async function login() {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const role = document.getElementById('role').value;
+      const errorMsg = document.getElementById('errorMsg');
+      
+
+      // Clear previous error
+      errorMsg.textContent = '';
+
+      // Check all fields filled
+      if (!email || !password || !role) {
+        errorMsg.textContent = 'Please fill in all fields';
+        return;
+      }
+
+      try {
+        // Send login request to backend
+        const response = await fetch('http://localhost:3000/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password ,role })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          // Save token and user info to localStorage
+          localStorage.setItem('token', data.token);
+          localStorage.setItem('role', data.role);
+          localStorage.setItem('name', data.name);
+
+          // Redirect based on role
+          if (data.role === 'Nurse') {
+            window.location.href = 'nurse.html';
+          } else if (data.role === 'Administrator') {
+            window.location.href = 'admin.html';
+          } else if (data.role === 'Doctor') {
+            window.location.href = 'doctor.html';
+          } else if (data.role === 'Parent') {
+            window.location.href = 'parent.html';
+          }
+
+        } else {
+          errorMsg.textContent = data.message || 'Login failed. Please try again.';
+        }
+
+      } catch (error) {
+        errorMsg.textContent = 'Cannot connect to server. Please try again.';
+      }
+    }
+
+    // Allow pressing Enter to login
+    document.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') login();
+    });
+  </script>
+
+</body>
+</html>

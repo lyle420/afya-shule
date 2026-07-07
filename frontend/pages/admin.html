@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Afya Shule — Admin Dashboard</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <div class="navbar">
+    <h1>♥ Afya Shule</h1>
+    <div>
+      <span id="adminName">Welcome, Admin</span>
+      <button class="logout-btn" onclick="logout()">Log Out</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD LAYOUT -->
+  <div class="dashboard">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <a href="#" class="active" onclick="showSection('dashboard')">🏠 Dashboard</a>
+      <a href="#" onclick="showSection('users')">👥 Manage Users</a>
+      <a href="#" onclick="showSection('audit')">📋 Audit Log</a>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-content">
+
+      <!-- DASHBOARD SECTION -->
+      <div id="section-dashboard">
+        <p class="page-title">Admin Dashboard</p>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3 id="totalUsers">0</h3>
+            <p>Total Users</p>
+          </div>
+          <div class="stat-card">
+            <h3 id="totalStudents">0</h3>
+            <p>Total Students</p>
+          </div>
+          <div class="stat-card">
+            <h3 id="totalLogs">0</h3>
+            <p>Audit Log Entries</p>
+          </div>
+        </div>
+
+        <!-- USERS TABLE -->
+        <div class="table-container">
+          <h3>User Accounts</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Created</th>
+              </tr>
+            </thead>
+            <tbody id="usersTable">
+              <tr><td colspan="4">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- REGISTER USER SECTION -->
+      <div id="section-users" style="display:none">
+        <p class="page-title">Register New User</p>
+        <div class="table-container">
+          <div class="form-group">
+            <label>Full Name</label>
+            <input type="text" id="userName" placeholder="Enter full name">
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="userEmail" placeholder="Enter email">
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input type="password" id="userPassword" placeholder="Enter password">
+          </div>
+          <div class="form-group">
+            <label>Role</label>
+            <select id="userRole">
+              <option value="">Select role...</option>
+              <option value="Nurse">Nurse</option>
+              <option value="Administrator">Administrator</option>
+              <option value="Doctor">Doctor</option>
+              <option value="Parent">Parent</option>
+            </select>
+          </div>
+          <div class="form-group" id="shiftGroup">
+            <label>Shift (for Nurses)</label>
+            <select id="userShift">
+              <option value="Morning">Morning</option>
+              <option value="Afternoon">Afternoon</option>
+              <option value="Night">Night</option>
+            </select>
+          </div>
+          <div class="form-group" id="phoneGroup" style="display:none">
+            <label>Phone (for Parents)</label>
+            <input type="text" id="userPhone" placeholder="+254700000000">
+          </div>
+          <button class="btn-primary" onclick="registerUser()">Register User</button>
+          <p class="error-msg" id="userMsg"></p>
+        </div>
+      </div>
+
+      <!-- AUDIT LOG SECTION -->
+      <div id="section-audit" style="display:none">
+        <p class="page-title">Audit Log</p>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>User</th>
+                <th>Role</th>
+                <th>Action</th>
+                <th>Entity</th>
+              </tr>
+            </thead>
+            <tbody id="auditTable">
+              <tr><td colspan="5">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    const name = localStorage.getItem('name');
+
+    if (!token) window.location.href = 'login.html';
+
+    document.getElementById('adminName').textContent = 'Welcome, ' + name;
+
+    loadDashboard();
+
+    // SHOW/HIDE SECTIONS
+    function showSection(section) {
+      const sections = ['dashboard', 'users', 'audit'];
+      sections.forEach(s => {
+        document.getElementById('section-' + s).style.display = s === section ? 'block' : 'none';
+      });
+      if (section === 'audit') loadAuditLog();
+    }
+
+    // LOAD DASHBOARD
+    async function loadDashboard() {
+      try {
+        // Load users
+        const usersRes = await fetch('http://localhost:3000/api/users', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const users = await usersRes.json();
+        document.getElementById('totalUsers').textContent = users.length;
+
+        const tbody = document.getElementById('usersTable');
+        tbody.innerHTML = users.map(u => `
+          <tr>
+            <td>${u.name}</td>
+            <td>${u.email}</td>
+            <td><span class="badge badge-success">${u.role}</span></td>
+            <td>${new Date(u.createdAt).toLocaleDateString()}</td>
+          </tr>
+        `).join('');
+
+        // Load students count
+        const studRes = await fetch('http://localhost:3000/api/students', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const students = await studRes.json();
+        document.getElementById('totalStudents').textContent = students.length;
+
+      } catch (err) {
+        console.log('Error loading dashboard:', err);
+      }
+    }
+
+    // LOAD AUDIT LOG
+    async function loadAuditLog() {
+      try {
+        const res = await fetch('http://localhost:3000/api/audit', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const data = await res.json();
+        document.getElementById('totalLogs').textContent = Array.isArray(data) ? data.length : 0;
+
+        const tbody = document.getElementById('auditTable');
+        if (res.ok && Array.isArray(data) && data.length > 0) {
+          tbody.innerHTML = data.map(log => `
+            <tr>
+              <td>${new Date(log.timestamp).toLocaleString()}</td>
+              <td>${log.userName}</td>
+              <td><span class="badge badge-success">${log.role}</span></td>
+              <td>${log.action}</td>
+              <td>${log.entityAffected || 'N/A'}</td>
+            </tr>
+          `).join('');
+        } else {
+          tbody.innerHTML = '<tr><td colspan="5">No audit logs found.</td></tr>';
+        }
+      } catch (err) {
+        console.log('Error loading audit log:', err);
+      }
+    }
+
+    // REGISTER USER
+    async function registerUser() {
+      const name = document.getElementById('userName').value;
+      const email = document.getElementById('userEmail').value;
+      const password = document.getElementById('userPassword').value;
+      const role = document.getElementById('userRole').value;
+      const shift = document.getElementById('userShift').value;
+      const phone = document.getElementById('userPhone').value;
+      const msg = document.getElementById('userMsg');
+
+      try {
+        const res = await fetch('http://localhost:3000/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, password, role, shift, phone })
+        });
+        const data = await res.json();
+        msg.style.color = res.ok ? 'green' : 'red';
+        msg.textContent = data.message;
+        if (res.ok) loadDashboard();
+      } catch (err) {
+        msg.textContent = 'Error connecting to server';
+      }
+    }
+
+    // SHOW/HIDE ROLE SPECIFIC FIELDS
+    document.getElementById('userRole').addEventListener('change', function() {
+      document.getElementById('shiftGroup').style.display = this.value === 'Nurse' ? 'block' : 'none';
+      document.getElementById('phoneGroup').style.display = this.value === 'Parent' ? 'block' : 'none';
+    });
+
+    // LOGOUT
+    function logout() {
+      localStorage.clear();
+      window.location.href = 'login.html';
+    }
+  </script>
+
+</body>
+</html>

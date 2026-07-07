@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Afya Shule — Nurse Dashboard</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .suggestion-box {
+      position: relative;
+    }
+    .suggestion-list {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border: 1px solid #ccc;
+      border-radius: 0 0 6px 6px;
+      max-height: 220px;
+      overflow-y: auto;
+      z-index: 10;
+      display: none;
+    }
+    .suggestion-item {
+      padding: 10px 14px;
+      cursor: pointer;
+      border-bottom: 1px solid #eee;
+    }
+    .suggestion-item:hover {
+      background: #eef4fa;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="navbar">
+    <h1>♥ Afya Shule</h1>
+    <div>
+      <span id="nurseName">Welcome, Nurse</span>
+      <button class="logout-btn" onclick="logout()">Log Out</button>
+    </div>
+  </div>
+
+  <div class="dashboard">
+
+    <div class="sidebar">
+      <a href="#" class="active" onclick="showSection('dashboard')">🏠 Dashboard</a>
+      <a href="#" onclick="showSection('students')">👤 Students</a>
+      <a href="#" onclick="showSection('visits')">📋 Clinic Visits</a>
+      <a href="#" onclick="showSection('prescriptions')">💊 Prescriptions</a>
+      <a href="#" onclick="showSection('allergies')">⚠️ Allergies</a>
+      <a href="#" onclick="showSection('reports'); loadReport()">📊 Reports</a>
+    </div>
+
+    <div class="main-content">
+
+      <div id="section-dashboard">
+        <p class="page-title">Dashboard</p>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3 id="totalStudents">0</h3>
+            <p>Total Students</p>
+          </div>
+          <div class="stat-card">
+            <h3 id="totalVisits">0</h3>
+            <p>Total Visits</p>
+          </div>
+          <div class="stat-card">
+            <h3 id="totalSMS">0</h3>
+            <p>SMS Sent</p>
+          </div>
+          <div class="stat-card">
+            <h3 id="totalAllergies">0</h3>
+            <p>Allergy Records</p>
+          </div>
+        </div>
+        <div class="table-container">
+          <h3>Recent Students</h3>
+          <div class="form-group">
+            <input type="text" id="dashboardSearch" placeholder="🔍 Search by name or admission number..." onkeyup="filterStudents()">
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Admission No</th>
+                <th>Stream</th>
+                <th>Guardian Phone</th>
+              </tr>
+            </thead>
+            <tbody id="studentsTable">
+              <tr><td colspan="4">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="section-students" style="display:none">
+        <p class="page-title">Register New Student</p>
+        <div class="table-container">
+          <div class="form-group">
+            <label>Full Name</label>
+            <input type="text" id="studentName" placeholder="Enter student name">
+          </div>
+          <div class="form-group">
+            <label>Date of Birth</label>
+            <input type="date" id="studentDOB">
+          </div>
+          <div class="form-group">
+            <label>Admission Number</label>
+            <input type="text" id="studentAdmNo" placeholder="e.g. 123456">
+          </div>
+          <div class="form-group">
+            <label>Stream</label>
+            <input type="text" id="studentClass" placeholder="e.g. Red, Blue, Yellow">
+          </div>
+          <div class="form-group">
+            <label>Guardian Phone</label>
+            <input type="text" id="studentPhone" placeholder="+254700000000">
+          </div>
+          <div class="form-group">
+            <label>Known Allergy (optional — leave blank if none)</label>
+            <input type="text" id="studentAllergen" placeholder="e.g. Penicillin">
+          </div>
+          <div class="form-group">
+            <label>Allergy Severity</label>
+            <select id="studentAllergySeverity">
+              <option value="">Select severity...</option>
+              <option value="Mild">Mild</option>
+              <option value="Moderate">Moderate</option>
+              <option value="Severe">Severe</option>
+            </select>
+          </div>
+          <button class="btn-primary" onclick="registerStudent()">Register Student</button>
+          <p class="error-msg" id="studentMsg"></p>
+        </div>
+      </div>
+
+      <div id="section-visits" style="display:none">
+        <p class="page-title">Record Clinic Visit</p>
+        <div class="table-container">
+          <div class="form-group suggestion-box">
+            <label>Search Student (name or admission number)</label>
+            <input type="text" id="searchAdmNo" placeholder="Start typing e.g. John or 482917..." oninput="showSuggestions('visit')" autocomplete="off">
+            <div class="suggestion-list" id="visitSuggestions"></div>
+          </div>
+          <div id="studentFoundCard" style="display:none; margin-bottom:16px">
+            <div class="alert alert-success" id="studentFoundInfo"></div>
+          </div>
+          <div id="visitForm" style="display:none">
+            <div class="form-group">
+              <label>Symptoms</label>
+              <textarea id="visitSymptoms" rows="3" placeholder="Describe symptoms..."></textarea>
+            </div>
+            <div class="form-group">
+              <label>Diagnosis</label>
+              <textarea id="visitDiagnosis" rows="3" placeholder="Enter diagnosis..."></textarea>
+            </div>
+            <button class="btn-primary" onclick="recordVisit()">Record Visit and Notify Parent</button>
+          </div>
+          <div id="visitSuccess" style="display:none; margin-top:16px">
+            <div class="alert alert-success" id="visitSuccessMsg"></div>
+          </div>
+          <p class="error-msg" id="visitMsg"></p>
+        </div>
+      </div>
+
+      <div id="section-prescriptions" style="display:none">
+        <p class="page-title">Enter Prescription</p>
+        <div class="table-container">
+          <div class="form-group suggestion-box">
+            <label>Search Student (name or admission number)</label>
+            <input type="text" id="prescAdmNo" placeholder="Start typing e.g. John or 482917..." oninput="showSuggestions('presc')" autocomplete="off">
+            <div class="suggestion-list" id="prescSuggestions"></div>
+          </div>
+          <div id="prescStudentCard" style="display:none; margin-bottom:16px">
+            <div class="alert alert-success" id="prescStudentInfo"></div>
+          </div>
+          <div id="prescForm" style="display:none">
+            <div class="form-group">
+              <label>Visit ID</label>
+              <input type="text" id="prescVisitID" placeholder="Enter visit ID">
+            </div>
+            <div class="form-group">
+  
+              <label>Drug Name</label>
+              <input type="text" id="prescDrug" placeholder="Enter drug name">
+            </div>
+            <div class="form-group">
+              <label>Dosage</label>
+              <input type="text" id="prescDosage" placeholder="e.g. 500mg">
+            </div>
+            <div class="form-group">
+              <label>Frequency</label>
+              <input type="text" id="prescFrequency" placeholder="e.g. 3 times a day">
+            </div>
+            <button class="btn-primary" onclick="enterPrescription()">Save Prescription</button>
+          </div>
+          <div id="prescAlert" style="display:none; margin-top:12px"></div>
+        </div>
+      </div>
+
+      <div id="section-allergies" style="display:none">
+        <p class="page-title">Add Allergy Profile</p>
+        <div class="table-container">
+          <div class="form-group suggestion-box">
+            <label>Search Student (name or admission number)</label>
+            <input type="text" id="allergyAdmNo" placeholder="Start typing e.g. John or 482917..." oninput="showSuggestions('allergy')" autocomplete="off">
+            <div class="suggestion-list" id="allergySuggestions"></div>
+          </div>
+          <div id="allergyStudentCard" style="display:none; margin-bottom:16px">
+            <div class="alert alert-success" id="allergyStudentInfo"></div>
+          </div>
+          <div id="allergyForm" style="display:none">
+            <div class="form-group">
+              <label>Allergen</label>
+              <input type="text" id="allergyAllergen" placeholder="e.g. Penicillin">
+            </div>
+            <div class="form-group">
+              <label>Severity</label>
+              <select id="allergySeverity">
+                <option value="">Select severity...</option>
+                <option value="Mild">Mild</option>
+                <option value="Moderate">Moderate</option>
+                <option value="Severe">Severe</option>
+              </select>
+            </div>
+            <button class="btn-primary" onclick="addAllergy()">Add Allergy</button>
+          </div>
+          <p class="error-msg" id="allergyMsg"></p>
+        </div>
+      </div>
+
+      <div id="section-reports" style="display:none">
+  <p class="page-title">Illness Report</p>
+  <div class="table-container">
+    <h3>Diagnoses by Frequency</h3>
+    <div style="margin-bottom:12px">
+  <button class="btn-secondary" onclick="downloadReportCSV()">⬇️ Download CSV</button>
+  <button class="btn-secondary" onclick="window.print()">🖨️ Print / Save as PDF</button>
+</div>
+    <p style="margin-bottom:12px; color:#666">Recurring illnesses appear at the top. Rows in red have 5 or more cases and may need attention.</p>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Diagnosis</th>
+          <th>Number of Cases</th>
+        </tr>
+      </thead>
+      <tbody id="reportTable">
+        <tr><td colspan="3">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+    </div>
+  </div>
+
+  <script>
+    var token = localStorage.getItem('token');
+    var name = localStorage.getItem('name');
+
+    if (!token) {
+      window.location.href = 'login.html';
+    }
+
+    document.getElementById('nurseName').textContent = 'Welcome, ' + name;
+
+    var allStudents = [];
+    var foundStudent = null;
+    var foundStudentForPresc = null;
+    var foundStudentForAllergy = null;
+
+    // Maps each search context to its input, suggestion list, and select handler
+    var searchConfig = {
+      visit:   { input: 'searchAdmNo',  list: 'visitSuggestions',   onSelect: selectVisitStudent },
+      presc:   { input: 'prescAdmNo',   list: 'prescSuggestions',   onSelect: selectPrescStudent },
+      allergy: { input: 'allergyAdmNo', list: 'allergySuggestions', onSelect: selectAllergyStudent }
+    };
+
+    loadDashboard();
+
+    function showSection(section) {
+      var sections = ['dashboard', 'students', 'visits', 'prescriptions', 'allergies','reports'];
+      for (var i = 0; i < sections.length; i++) {
+        document.getElementById('section-' + sections[i]).style.display = sections[i] === section ? 'block' : 'none';
+      }
+    }
+
+    // ---------- LIVE STUDENT SEARCH ----------
+
+    function showSuggestions(context) {
+      var cfg = searchConfig[context];
+      var q = document.getElementById(cfg.input).value.trim().toLowerCase();
+      var box = document.getElementById(cfg.list);
+      if (!q) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+      var matches = [];
+      for (var i = 0; i < allStudents.length; i++) {
+        var s = allStudents[i];
+        if (s.name.toLowerCase().indexOf(q) !== -1 || s.admissionNo.toLowerCase().indexOf(q) !== -1) {
+          matches.push(s);
+        }
+        if (matches.length >= 6) break;
+      }
+      if (matches.length === 0) {
+        box.innerHTML = '<div class="suggestion-item">No students found</div>';
+        box.style.display = 'block';
+        return;
+      }
+      var html = '';
+      for (var j = 0; j < matches.length; j++) {
+        var m = matches[j];
+        html += '<div class="suggestion-item" onclick="pickStudent(\'' + context + '\',\'' + m.admissionNo + '\')"><strong>' + m.name + '</strong> — Adm: ' + m.admissionNo + ' — ' + m.className + '</div>';
+      }
+      box.innerHTML = html;
+      box.style.display = 'block';
+    }
+
+    function pickStudent(context, admissionNo) {
+      var cfg = searchConfig[context];
+      var student = null;
+      for (var i = 0; i < allStudents.length; i++) {
+        if (allStudents[i].admissionNo === admissionNo) {
+          student = allStudents[i];
+          break;
+        }
+      }
+      document.getElementById(cfg.input).value = admissionNo;
+      document.getElementById(cfg.list).style.display = 'none';
+      if (student) cfg.onSelect(student);
+    }
+
+    function selectVisitStudent(student) {
+      foundStudent = student;
+      document.getElementById('studentFoundCard').style.display = 'block';
+      document.getElementById('studentFoundInfo').innerHTML = 'Student Found: <strong>' + student.name + '</strong> | Stream: ' + student.className + ' | Guardian Phone: ' + student.guardianPhone;
+      document.getElementById('visitForm').style.display = 'block';
+      document.getElementById('visitMsg').textContent = '';
+    }
+
+    function selectPrescStudent(student) {
+      foundStudentForPresc = student;
+      document.getElementById('prescStudentCard').style.display = 'block';
+      document.getElementById('prescStudentInfo').innerHTML = 'Student Found: <strong>' + student.name + '</strong> | Stream: ' + student.className;
+      document.getElementById('prescForm').style.display = 'block';
+    }
+
+    function selectAllergyStudent(student) {
+      foundStudentForAllergy = student;
+      document.getElementById('allergyStudentCard').style.display = 'block';
+      document.getElementById('allergyStudentInfo').innerHTML = 'Student Found: <strong>' + student.name + '</strong> | Stream: ' + student.className;
+      document.getElementById('allergyForm').style.display = 'block';
+    }
+
+    // ---------- DASHBOARD ----------
+
+    function renderStudents(list) {
+      var tbody = document.getElementById('studentsTable');
+      var rows = '';
+      for (var i = 0; i < list.length; i++) {
+        var s = list[i];
+        rows += '<tr><td>' + s.name + '</td><td>' + s.admissionNo + '</td><td>' + s.className + '</td><td>' + s.guardianPhone + '</td></tr>';
+      }
+      tbody.innerHTML = rows || '<tr><td colspan="4">No students found</td></tr>';
+    }
+
+    function filterStudents() {
+      var q = document.getElementById('dashboardSearch').value.trim().toLowerCase();
+      if (!q) {
+        renderStudents(allStudents);
+        return;
+      }
+      var filtered = [];
+      for (var i = 0; i < allStudents.length; i++) {
+        var s = allStudents[i];
+        if (s.admissionNo.toLowerCase().indexOf(q) !== -1 || s.name.toLowerCase().indexOf(q) !== -1) {
+          filtered.push(s);
+        }
+      }
+      renderStudents(filtered);
+    }
+
+    async function loadDashboard() {
+      try {
+        var res = await fetch('http://localhost:3000/api/students', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        allStudents = await res.json();
+        document.getElementById('totalStudents').textContent = allStudents.length;
+        renderStudents(allStudents);
+      } catch(err) {
+        console.log('Error:', err);
+      }
+    }
+    async function loadDrugs() {
+  try {
+    var res = await fetch('http://localhost:3000/api/drugs', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    var drugs = await res.json();
+    var select = document.getElementById('prescDrug');
+    var options = '<option value="">Select a drug...</option>';
+    for (var i = 0; i < drugs.length; i++) {
+      options += '<option value="' + drugs[i].drugName + '">' + drugs[i].drugName + ' (' + drugs[i].category + ')</option>';
+    }
+    select.innerHTML = options;
+  } catch(err) {
+    console.log('Error loading drugs:', err);
+  }
+}
+    async function loadReport() {
+  try {
+    var res = await fetch('http://localhost:3000/api/visits/report/diagnoses', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    var report = await res.json();
+    var tbody = document.getElementById('reportTable');
+    var rows = '';
+    for (var i = 0; i < report.length; i++) {
+      var r = report[i];
+      var style = r.total >= 5 ? ' style="color:red; font-weight:bold"' : '';
+      rows += '<tr' + style + '><td>' + (i + 1) + '</td><td>' + r.diagnosis + '</td><td>' + r.total + '</td></tr>';
+    }
+    tbody.innerHTML = rows || '<tr><td colspan="3">No visits recorded yet</td></tr>';
+  } catch(err) {
+    console.log('Error loading report:', err);
+  }
+}
+function downloadReportCSV() {
+  var rows = document.querySelectorAll('#reportTable tr');
+  var csv = 'Rank,Diagnosis,Number of Cases\n';
+  for (var i = 0; i < rows.length; i++) {
+    var cells = rows[i].querySelectorAll('td');
+    if (cells.length === 3) {
+      csv += cells[0].textContent + ',"' + cells[1].textContent + '",' + cells[2].textContent + '\n';
+    }
+  }
+  var today = new Date();
+  var dateStr = today.getDate() + '-' + (today.getMonth() + 1) + '-' + today.getFullYear();
+  var blob = new Blob([csv], { type: 'text/csv' });
+  var link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'afya-shule-illness-report-' + dateStr + '.csv';
+  link.click();
+}
+
+    // ---------- REGISTER STUDENT ----------
+
+    async function registerStudent() {
+      var sName = document.getElementById('studentName').value;
+      var dateOfBirth = document.getElementById('studentDOB').value;
+      var admissionNo = document.getElementById('studentAdmNo').value;
+      var className = document.getElementById('studentClass').value;
+      var guardianPhone = document.getElementById('studentPhone').value;
+      var allergen = document.getElementById('studentAllergen').value.trim();
+      var severity = document.getElementById('studentAllergySeverity').value;
+      var msg = document.getElementById('studentMsg');
+
+      // Age validation — student must be at least 13 years old
+      var dob = new Date(dateOfBirth);
+      var today = new Date();
+      var age = today.getFullYear() - dob.getFullYear();
+      var m = today.getMonth() - dob.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+        age = age - 1;
+      }
+      if (!dateOfBirth || age < 13) {
+        msg.style.color = 'red';
+        msg.textContent = 'Student must be at least 13 years old';
+        return;
+      }
+
+      try {
+        var res = await fetch('http://localhost:3000/api/students', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: sName, dateOfBirth: dateOfBirth, admissionNo: admissionNo, className: className, guardianPhone: guardianPhone })
+        });
+        var data = await res.json();
+        msg.style.color = res.ok ? 'green' : 'red';
+        msg.textContent = data.message;
+
+        if (res.ok && allergen) {
+          var listRes = await fetch('http://localhost:3000/api/students', {
+            headers: { 'Authorization': 'Bearer ' + token }
+          });
+          var list = await listRes.json();
+          var newStudent = null;
+          for (var i = 0; i < list.length; i++) {
+            if (list[i].admissionNo === admissionNo) {
+              newStudent = list[i];
+              break;
+            }
+          }
+          if (newStudent) {
+            await fetch('http://localhost:3000/api/allergies', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ studentID: newStudent.studentID, allergen: allergen, severity: severity || 'Mild', recordedBy: 'n-001' })
+            });
+            msg.textContent = data.message + ' — allergy (' + allergen + ') recorded';
+          }
+        }
+
+        if (res.ok) {
+          document.getElementById('studentName').value = '';
+          document.getElementById('studentDOB').value = '';
+          document.getElementById('studentAdmNo').value = '';
+          document.getElementById('studentClass').value = '';
+          document.getElementById('studentPhone').value = '';
+          document.getElementById('studentAllergen').value = '';
+          document.getElementById('studentAllergySeverity').value = '';
+          loadDashboard();
+        }
+      } catch(err) {
+        msg.textContent = 'Error connecting to server';
+      }
+    }
+
+    // ---------- CLINIC VISITS ----------
+
+    async function recordVisit() {
+      var symptoms = document.getElementById('visitSymptoms').value;
+      var diagnosis = document.getElementById('visitDiagnosis').value;
+      var msg = document.getElementById('visitMsg');
+      if (!foundStudent) {
+        msg.textContent = 'Please find a student first';
+        return;
+      }
+      if (!symptoms || !diagnosis) {
+        msg.textContent = 'Please fill in symptoms and diagnosis';
+        return;
+      }
+      try {
+        var visitRes = await fetch('http://localhost:3000/api/visits', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ studentID: foundStudent.studentID, nurseID: 'n-001', symptoms: symptoms, diagnosis: diagnosis })
+        });
+        var visitData = await visitRes.json();
+        if (!visitRes.ok) {
+          msg.textContent = visitData.message;
+          return;
+        }
+        var visitID = visitData.visitID;
+        var visitCode = visitData.visitCode;
+        var smsMessage = 'Dear Parent, your child ' + foundStudent.name + ' visited the school clinic today. Symptoms: ' + symptoms + '. Diagnosis: ' + diagnosis + '. Contact the school nurse for more details. - AFYASHULE';
+        await fetch('http://localhost:3000/api/sms/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ visitID: visitID, parentID: foundStudent.parentID || 'p-001', recipientPhone: foundStudent.guardianPhone, message: smsMessage })
+        });
+        document.getElementById('visitSuccess').style.display = 'block';
+       document.getElementById('visitSuccessMsg').innerHTML = 'Visit <strong>' + visitCode + '</strong> recorded successfully! SMS sent to parent at ' + foundStudent.guardianPhone + '.<br><br>' + '<button class="btn-secondary" onclick="goToPresc(\'' + visitID + '\')">Add Prescription for this Visit</button>';
+        document.getElementById('searchAdmNo').value = '';
+        document.getElementById('visitSymptoms').value = '';
+        document.getElementById('visitDiagnosis').value = '';
+        document.getElementById('studentFoundCard').style.display = 'none';
+        document.getElementById('visitForm').style.display = 'none';
+        foundStudent = null;
+        msg.textContent = '';
+        loadDashboard();
+      } catch(err) {
+        msg.textContent = 'Error connecting to server';
+      }
+    }
+
+    function goToPresc(visitID) {
+      showSection('prescriptions');
+      document.getElementById('prescVisitID').value = visitID;
+      document.getElementById('visitSuccess').style.display = 'none';
+    }
+
+    // ---------- PRESCRIPTIONS ----------
+
+    async function enterPrescription() {
+      var visitID = document.getElementById('prescVisitID').value;
+      var drugName = document.getElementById('prescDrug').value;
+      var dosage = document.getElementById('prescDosage').value;
+      var frequency = document.getElementById('prescFrequency').value;
+      var alertDiv = document.getElementById('prescAlert');
+      if (!foundStudentForPresc) {
+        alertDiv.style.display = 'block';
+        alertDiv.className = 'alert alert-danger';
+        alertDiv.textContent = 'Please find a student first';
+        return;
+      }
+      try {
+        var res = await fetch('http://localhost:3000/api/prescriptions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ visitID: visitID, studentID: foundStudentForPresc.studentID, drugName: drugName, dosage: dosage, frequency: frequency })
+        });
+        var data = await res.json();
+        alertDiv.style.display = 'block';
+        if (data.allergyFlag) {
+          alertDiv.className = 'alert alert-danger';
+          alertDiv.textContent = 'ALLERGY CONFLICT DETECTED: ' + data.warning;
+        } else {
+          alertDiv.className = 'alert alert-success';
+          alertDiv.textContent = data.message;
+        }
+      } catch(err) {
+        alertDiv.style.display = 'block';
+        alertDiv.className = 'alert alert-danger';
+        alertDiv.textContent = 'Error connecting to server';
+      }
+    }
+
+    // ---------- ALLERGIES ----------
+
+    async function addAllergy() {
+      var allergen = document.getElementById('allergyAllergen').value;
+      var severity = document.getElementById('allergySeverity').value;
+      var msg = document.getElementById('allergyMsg');
+      if (!foundStudentForAllergy) {
+        msg.textContent = 'Please find a student first';
+        return;
+      }
+      try {
+        var res = await fetch('http://localhost:3000/api/allergies', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ studentID: foundStudentForAllergy.studentID, allergen: allergen, severity: severity, recordedBy: 'n-001' })
+        });
+        var data = await res.json();
+        msg.style.color = res.ok ? 'green' : 'red';
+        msg.textContent = data.message;
+      } catch(err) {
+        msg.textContent = 'Error connecting to server';
+      }
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = 'login.html';
+    }
+  </script>
+
+</body>
+</html>
