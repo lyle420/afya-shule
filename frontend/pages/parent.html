@@ -71,7 +71,8 @@
     const name = localStorage.getItem('name');
 
     // Redirect to login if not logged in
-    if (!token) window.location.href = 'login.html';
+    const role = localStorage.getItem('role');
+if (!token || role !== 'Parent') window.location.href = 'login.html';
 
     // Show parent name
     document.getElementById('parentName').textContent = 'Welcome, ' + name;

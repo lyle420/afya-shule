@@ -180,13 +180,13 @@
           <div id="prescForm" style="display:none">
             <div class="form-group">
               <label>Visit ID</label>
-              <input type="text" id="prescVisitID" placeholder="Enter visit ID">
+              <input type="text" id="prescVisitID" placeholder="e.g. V-08/07/26-001">
             </div>
-            <div class="form-group">
-  
-              <label>Drug Name</label>
-              <input type="text" id="prescDrug" placeholder="Enter drug name">
-            </div>
+            <div class="form-group suggestion-box">
+           <label>Drug Name</label>
+          <input type="text" id="prescDrug" placeholder="Start typing e.g. Para..." oninput="showDrugSuggestions()" autocomplete="off">
+        <div class="suggestion-list" id="drugSuggestions"></div>
+      </div>
             <div class="form-group">
               <label>Dosage</label>
               <input type="text" id="prescDosage" placeholder="e.g. 500mg">
@@ -240,6 +240,7 @@
   <button class="btn-secondary" onclick="downloadReportCSV()">⬇️ Download CSV</button>
   <button class="btn-secondary" onclick="window.print()">🖨️ Print / Save as PDF</button>
 </div>
+<div id="reportChart" style="margin-bottom:16px"></div>
     <p style="margin-bottom:12px; color:#666">Recurring illnesses appear at the top. Rows in red have 5 or more cases and may need attention.</p>
     <table>
       <thead>
@@ -263,9 +264,10 @@
     var token = localStorage.getItem('token');
     var name = localStorage.getItem('name');
 
-    if (!token) {
-      window.location.href = 'login.html';
-    }
+    var role = localStorage.getItem('role');
+if (!token || role !== 'Nurse') {
+  window.location.href = 'login.html';
+}
 
     document.getElementById('nurseName').textContent = 'Welcome, ' + name;
 
@@ -282,6 +284,7 @@
     };
 
     loadDashboard();
+    loadDrugs();
 
     function showSection(section) {
       var sections = ['dashboard', 'students', 'visits', 'prescriptions', 'allergies','reports'];
@@ -399,21 +402,44 @@
         console.log('Error:', err);
       }
     }
-    async function loadDrugs() {
+    var allDrugs = [];
+
+async function loadDrugs() {
   try {
     var res = await fetch('http://localhost:3000/api/drugs', {
       headers: { 'Authorization': 'Bearer ' + token }
     });
-    var drugs = await res.json();
-    var select = document.getElementById('prescDrug');
-    var options = '<option value="">Select a drug...</option>';
-    for (var i = 0; i < drugs.length; i++) {
-      options += '<option value="' + drugs[i].drugName + '">' + drugs[i].drugName + ' (' + drugs[i].category + ')</option>';
-    }
-    select.innerHTML = options;
+    allDrugs = await res.json();
   } catch(err) {
     console.log('Error loading drugs:', err);
   }
+}
+
+function showDrugSuggestions() {
+  var q = document.getElementById('prescDrug').value.trim().toLowerCase();
+  var box = document.getElementById('drugSuggestions');
+  if (!q) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  var matches = [];
+  for (var i = 0; i < allDrugs.length; i++) {
+    if (allDrugs[i].drugName.toLowerCase().indexOf(q) !== -1) matches.push(allDrugs[i]);
+    if (matches.length >= 6) break;
+  }
+  if (matches.length === 0) {
+    box.innerHTML = '<div class="suggestion-item">No matching drug in the clinic list</div>';
+    box.style.display = 'block';
+    return;
+  }
+  var html = '';
+  for (var j = 0; j < matches.length; j++) {
+    html += '<div class="suggestion-item" onclick="pickDrug(\'' + matches[j].drugName + '\')">' + matches[j].drugName + ' (' + matches[j].category + ')</div>';
+  }
+  box.innerHTML = html;
+  box.style.display = 'block';
+}
+
+function pickDrug(name) {
+  document.getElementById('prescDrug').value = name;
+  document.getElementById('drugSuggestions').style.display = 'none';
 }
     async function loadReport() {
   try {
@@ -429,6 +455,19 @@
       rows += '<tr' + style + '><td>' + (i + 1) + '</td><td>' + r.diagnosis + '</td><td>' + r.total + '</td></tr>';
     }
     tbody.innerHTML = rows || '<tr><td colspan="3">No visits recorded yet</td></tr>';
+    var chart = document.getElementById('reportChart');
+var maxTotal = report.length ? report[0].total : 0;
+var bars = '';
+for (var k = 0; k < Math.min(report.length, 8); k++) {
+  var d = report[k];
+  var width = maxTotal ? Math.round((d.total / maxTotal) * 100) : 0;
+  var barColor = d.total >= 5 ? '#c0392b' : '#2c5f7c';
+  bars += '<div style="margin-bottom:8px">'
+       + '<div style="font-size:13px; margin-bottom:2px">' + d.diagnosis + ' (' + d.total + ')</div>'
+       + '<div style="background:#eee; border-radius:4px"><div style="width:' + width + '%; background:' + barColor + '; height:14px; border-radius:4px"></div></div>'
+       + '</div>';
+}
+chart.innerHTML = bars;
   } catch(err) {
     console.log('Error loading report:', err);
   }
@@ -558,7 +597,7 @@ function downloadReportCSV() {
           body: JSON.stringify({ visitID: visitID, parentID: foundStudent.parentID || 'p-001', recipientPhone: foundStudent.guardianPhone, message: smsMessage })
         });
         document.getElementById('visitSuccess').style.display = 'block';
-       document.getElementById('visitSuccessMsg').innerHTML = 'Visit <strong>' + visitCode + '</strong> recorded successfully! SMS sent to parent at ' + foundStudent.guardianPhone + '.<br><br>' + '<button class="btn-secondary" onclick="goToPresc(\'' + visitID + '\')">Add Prescription for this Visit</button>';
+       document.getElementById('visitSuccessMsg').innerHTML = 'Visit <strong>' + visitCode + '</strong> recorded successfully! SMS sent to parent at ' + foundStudent.guardianPhone + '.<br><br>' + '<button class="btn-secondary" onclick="goToPresc(\'' + visitID + '\',\'' + visitCode + '\')">Add Prescription for this Visit</button>';
         document.getElementById('searchAdmNo').value = '';
         document.getElementById('visitSymptoms').value = '';
         document.getElementById('visitDiagnosis').value = '';
@@ -572,20 +611,38 @@ function downloadReportCSV() {
       }
     }
 
-    function goToPresc(visitID) {
-      showSection('prescriptions');
-      document.getElementById('prescVisitID').value = visitID;
-      document.getElementById('visitSuccess').style.display = 'none';
-    }
+    var selectedVisitUUID = '';
 
+function goToPresc(visitID, visitCode) {
+  showSection('prescriptions');
+  selectedVisitUUID = visitID;
+  document.getElementById('prescVisitID').value = visitCode;
+  document.getElementById('visitSuccess').style.display = 'none';
+}
     // ---------- PRESCRIPTIONS ----------
 
     async function enterPrescription() {
-      var visitID = document.getElementById('prescVisitID').value;
+      var visitID = selectedVisitUUID || document.getElementById('prescVisitID').value;
       var drugName = document.getElementById('prescDrug').value;
       var dosage = document.getElementById('prescDosage').value;
       var frequency = document.getElementById('prescFrequency').value;
       var alertDiv = document.getElementById('prescAlert');
+
+      var validDrug = false;
+for (var i = 0; i < allDrugs.length; i++) {
+  if (allDrugs[i].drugName.toLowerCase() === drugName.toLowerCase()) {
+    validDrug = true;
+    drugName = allDrugs[i].drugName;
+    break;
+  }
+}
+if (!validDrug) {
+  alertDiv.style.display = 'block';
+  alertDiv.className = 'alert alert-danger';
+  alertDiv.textContent = 'Please select a drug from the available list';
+  return;
+}
+
       if (!foundStudentForPresc) {
         alertDiv.style.display = 'block';
         alertDiv.className = 'alert alert-danger';
@@ -604,9 +661,12 @@ function downloadReportCSV() {
           alertDiv.className = 'alert alert-danger';
           alertDiv.textContent = 'ALLERGY CONFLICT DETECTED: ' + data.warning;
         } else {
-          alertDiv.className = 'alert alert-success';
-          alertDiv.textContent = data.message;
-        }
+  alertDiv.className = 'alert alert-success';
+  alertDiv.textContent = data.message + ' — you can add another drug for this visit below.';
+  document.getElementById('prescDrug').value = '';
+  document.getElementById('prescDosage').value = '';
+  document.getElementById('prescFrequency').value = '';
+}
       } catch(err) {
         alertDiv.style.display = 'block';
         alertDiv.className = 'alert alert-danger';

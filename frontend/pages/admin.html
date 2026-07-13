@@ -139,8 +139,10 @@
     const token = localStorage.getItem('token');
     const name = localStorage.getItem('name');
 
-    if (!token) window.location.href = 'login.html';
-
+    var role = localStorage.getItem('role');
+if (!token || role !== 'Administrator') {
+  window.location.href = 'login.html';
+}
     document.getElementById('adminName').textContent = 'Welcome, ' + name;
 
     loadDashboard();

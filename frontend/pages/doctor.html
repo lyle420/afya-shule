@@ -156,8 +156,9 @@
   <script>
     const token = localStorage.getItem('token');
     const name = localStorage.getItem('name');
-
-    if (!token) window.location.href = 'login.html';
+if (!token) window.location.href = 'login.html';
+const role = localStorage.getItem('role');
+if (!token || role !== 'Doctor') window.location.href = 'login.html';
 
     document.getElementById('doctorName').textContent = 'Welcome, ' + name;
 
